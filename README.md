@@ -155,16 +155,37 @@ must pass `legacyContext: true` when creating a `DataIntegrityProof` instance;
 this will cause the appropriate legacy data integrity context (
 https://w3id.org/security/data-integrity/v1) to be used.
 
-### Reusing a verifier in a cryptosuite
+### Optional verifier reuse in a cryptosuite
 
-During verification, a custom `createVerifyData` can call
-`await getVerifier()` to inspect the verifier's algorithm. The callback
-is passed alongside `verificationMethod`. Calls within one proof share
-the same verifier, including the subsequent signature check. Other proofs
-get independent verifiers. Signing does not provide this callback.
+During verification, `DataIntegrityProof.verifyProof` passes an optional
+`getVerifier` callback alongside `verificationMethod` to a cryptosuite's
+custom `createVerifyData`. Existing cryptosuites can ignore it. If you only
+need fields from `verificationMethod`, keep reading them directly.
+Every cryptosuite must still implement `createVerifier`.
 
-Cryptosuites that also support older versions of this library should
-check for the callback and fall back to their existing key handling.
+Use `await getVerifier()` when preparing the verification data would
+otherwise require creating a verifier. For example, an ECDSA suite can
+inspect `verifier.algorithm` to select a digest. Calling `createVerifier`
+directly here can import the public key twice, once to select the digest
+and again to verify the signature. With `getVerifier()`, both steps share
+one verifier and the key is imported only once.
+
+The first call starts verifier creation. Concurrent calls for the same
+proof share that work. If the callback goes unused, `verifySignature`
+creates the verifier as usual. Each call to `verifyProof` is independent.
+
+Signing and older versions of this library omit `getVerifier`. Keep the
+existing signing logic. To support older versions, use a fallback in the
+verification branch of `createVerifyData`:
+
+```js
+if(verificationMethod) {
+  const verifier = getVerifier ?
+    await getVerifier() :
+    await cryptosuite.createVerifier({verificationMethod});
+  // Use verifier.algorithm to select the digest.
+}
+```
 
 ## Contribute
 
