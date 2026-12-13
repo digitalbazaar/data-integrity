@@ -155,6 +155,17 @@ must pass `legacyContext: true` when creating a `DataIntegrityProof` instance;
 this will cause the appropriate legacy data integrity context (
 https://w3id.org/security/data-integrity/v1) to be used.
 
+### Reusing a verifier in a cryptosuite
+
+During verification, a custom `createVerifyData` can call
+`await getVerifier()` to inspect the verifier's algorithm. The callback
+is passed alongside `verificationMethod`. Calls within one proof share
+the same verifier, including the subsequent signature check. Other proofs
+get independent verifiers. Signing does not provide this callback.
+
+Cryptosuites that also support older versions of this library should
+check for the callback and fall back to their existing key handling.
+
 ## Contribute
 
 See [the contribute file](https://github.com/digitalbazaar/bedrock/blob/master/CONTRIBUTING.md)!
